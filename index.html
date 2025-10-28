@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BASIC Adventure</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom scrollbar for the console */
+        #console-output::-webkit-scrollbar {
+            width: 8px;
+        }
+        #console-output::-webkit-scrollbar-track {
+            background: #1e293b; /* slate-800 */
+        }
+        #console-output::-webkit-scrollbar-thumb {
+            background: #475569; /* slate-600 */
+            border-radius: 4px;
+        }
+        #console-output::-webkit-scrollbar-thumb:hover {
+            background: #64748b; /* slate-500 */
+        }
+        /* Blinking cursor effect */
+        .cursor {
+            display: inline-block;
+            width: 10px;
+            height: 1.2rem;
+            background-color: #4ade80; /* green-400 */
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink {
+            from, to { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        /* Disable focus outline on input */
+        #console-input:focus {
+            outline: none;
+        }
+        /* Modal styles */
+        #command-modal {
+            display: none; /* Hidden by default */
+            position: fixed;
+            z-index: 10;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.6);
+            padding-top: 60px;
+        }
+        #modal-content {
+            background-color: #1e293b; /* slate-800 */
+            margin: 5% auto;
+            padding: 24px;
+            border: 2px solid #4ade80; /* green-400 */
+            border-radius: 8px;
+            width: 80%;
+            max-width: 500px;
+            color: #cbd5e1; /* slate-300 */
+        }
+        #modal-close {
+            color: #94a3b8; /* slate-400 */
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        #modal-close:hover {
+            color: #e2e8f0; /* slate-200 */
+        }
+    </style>
+</head>
+<body class="h-full bg-slate-900 text-green-400 font-mono p-4 md:p-8 flex flex-col">
+    <header class="mb-4 text-center">
+        <h1 class="text-3xl md:text-4xl font-bold text-green-300">BASIC Adventure</h1>
+        <p class="text-lg text-slate-400">Learn programming one line at a time.</p>
+    </header>
+
+    <!-- Mode Toggle -->
+    <div class="flex justify-center items-center mb-4 space-x-4">
+        <div class="bg-slate-800 border-2 border-green-700 rounded-lg p-1 flex space-x-1">
+            <button id="btn-learn" class="px-4 py-1 rounded-md bg-green-600 text-slate-900 font-bold">Learn Mode</button>
+            <button id="btn-sandbox" class="px-4 py-1 rounded-md text-green-400">Sandbox Mode</button>
+        </div>
+        <button id="btn-toggle-commands" class="px-4 py-1 rounded-md text-green-400 bg-slate-800 border-2 border-green-700 hidden">
+            Show Commands
+        </button>
+    </div>
+
+    <div class="flex flex-col md:flex-row gap-6 flex-grow min-h-0">
+
+        <!-- Left Panel: Tutorial and Reference -->
+        <div id="left-panel" class="md:w-1/3 flex flex-col gap-6 h-[60vh] md:h-auto"> <!-- Match height of right panel -->
+            <!-- Challenge Box -->
+            <div id="challenge-box" class="bg-slate-800 border-2 border-green-700 rounded-lg p-4 flex-shrink-0">
+                <h2 class="text-xl font-bold text-green-300 mb-2 border-b border-green-700 pb-2">Welcome!</h2>
+                <p class="text-slate-300" id="challenge-description">Your mission awaits.</p>
+            </div>
+
+            <!-- Tabbed View for Commands/Program -->
+            <div class="bg-slate-800 border-2 border-green-700 rounded-lg p-4 flex-grow flex flex-col min-h-0">
+                <!-- Tabs -->
+                <div class="flex mb-2 border-b border-green-700 flex-shrink-0">
+                    <button id="tab-commands" class="px-4 pb-2 text-green-300 font-bold border-b-2 border-green-300">Commands</button>
+                    <button id="tab-program" class="px-4 pb-2 text-slate-400">Program</button>
+                </div>
+
+                <!-- Command Reference Panel -->
+                <div id="command-panel" class="flex-grow overflow-y-auto">
+                    <p class="text-sm text-slate-400 mb-2">(Click a command for details)</p>
+                    <ul id="command-list" class="text-slate-300 space-y-1">
+                        <!-- Commands will be added here by JS -->
+                    </ul>
+                </div>
+
+                <!-- Program Listing Panel -->
+                <div id="program-panel" class="text-slate-300 space-y-1 overflow-y-auto flex-grow text-sm hidden">
+                    <!-- Program lines will be added here by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: BASIC Console -->
+        <div id="right-panel" class="md:w-2/3 flex flex-col bg-black border-4 border-slate-700 rounded-lg h-[60vh] md:h-auto">
+            <!-- Console Output Screen -->
+            <div id="console-output" class="flex-grow p-4 overflow-y-auto text-green-400 text-sm md:text-base">
+                <!-- Output lines will be added here -->
+            </div>
+            
+            <!-- Console Input Line -->
+            <div class="flex-shrink-0 flex items-center bg-slate-800 p-2 border-t-2 border-slate-700">
+                <span id="prompt" class="text-green-400 mr-2">></span>
+                <input type="text" id="console-input" class="bg-transparent text-green-400 font-mono w-full border-none p-0 focus:ring-0" autocomplete="off" spellcheck="false">
+                <div class="cursor"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Command Help Modal -->
+    <div id="command-modal">
+        <div id="modal-content">
+            <span id="modal-close">&times;</span>
+            <h3 id="modal-title" class="text-2xl font-bold text-green-300 mb-4"></h3>
+            <p id="modal-desc" class="text-lg mb-4"></p>
+            <h4 class="text-xl font-bold text-green-300 mb-2">Example:</h4>
+            <pre id="modal-example" class="bg-black text-green-400 p-3 rounded-md"></pre>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const consoleOutput = document.getElementById('console-output');
+            const consoleInput = document.getElementById('console-input');
+            const promptElement = document.getElementById('prompt');
+            const challengeTitle = document.querySelector('#challenge-box h2');
+            const challengeDesc = document.getElementById('challenge-description');
+            const challengeBox = document.getElementById('challenge-box');
+            const commandList = document.getElementById('command-list');
+            const leftPanel = document.getElementById('left-panel');
+            const rightPanel = document.getElementById('right-panel');
+            const btnLearn = document.getElementById('btn-learn');
+            const btnSandbox = document.getElementById('btn-sandbox');
+            const btnToggleCommands = document.getElementById('btn-toggle-commands');
+            const modal = document.getElementById('command-modal');
+            const modalClose = document.getElementById('modal-close');
+            const modalTitle = document.getElementById('modal-title');
+            const modalDesc = document.getElementById('modal-desc');
+            const modalExample = document.getElementById('modal-example');
+            // New Tab Elements
+            const tabCommands = document.getElementById('tab-commands');
+            const tabProgram = document.getElementById('tab-program');
+            const commandPanel = document.getElementById('command-panel');
+            const programPanel = document.getElementById('program-panel');
+
+
+            // --- BASIC Interpreter State ---
+            let programStore = {}; // Stores program lines, e.g., { 10: "PRINT \"HELLO\"", 20: "END" }
+            let variables = {}; // Stores variables, e.g., { A: 10, B$: "TEST" }
+            let loopStack = []; // For FOR...NEXT loops
+            let isRunning = false; // Prevents concurrent runs
+            let inputResolve = null; // For handling INPUT command
+            let commandsVisibleInSandbox = false;
+
+            // --- Game State ---
+            let currentChallengeIndex = 0;
+            let availableCommands = new Set(['NEW', 'LIST', 'RUN']);
+            let allCommands = new Set(['NEW', 'LIST', 'RUN', 'PRINT', 'LET', 'INPUT', 'IF', 'THEN', 'GOTO', 'END', 'FOR', 'TO', 'NEXT', 'REM']);
+            let gameMode = 'learn'; // 'learn' or 'sandbox'
+
+            // --- Command Info ---
+            const commandInfo = {
+                'NEW': { desc: 'Clears the current program from memory.', example: 'NEW' },
+                'LIST': { desc: 'Lists all lines of the current program.', example: 'LIST' },
+                'RUN': { desc: 'Executes the current program.', example: 'RUN' },
+                'PRINT': { desc: 'Displays text or variable values to the screen.', example: '10 PRINT "HELLO"\n20 PRINT A' },
+                'LET': { desc: 'Assigns a value to a variable.', example: '10 LET A = 10\n20 LET B$ = "WORLD"' },
+                'INPUT': { desc: 'Pauses the program and waits for user input.', example: '10 INPUT A$' },
+                'IF': { desc: 'Performs a check. Always used with THEN.', example: '20 IF A = 10 THEN 50' },
+                'THEN': { desc: 'Used with IF to specify a line to jump to.', example: '20 IF A = 10 THEN 50' },
+                'GOTO': { desc: 'Jumps program execution to a specific line number.', example: '30 GOTO 10' },
+                'END': { desc: 'Stops the program execution.', example: '100 END' },
+                'FOR': { desc: 'Starts a loop. Used with TO and NEXT.', example: '10 FOR I = 1 TO 5' },
+                'TO': { desc: 'Used with FOR to define the loop range.', example: '10 FOR I = 1 TO 5' },
+                'NEXT': { desc: 'Marks the end of a FOR loop and increments the counter.', example: '30 NEXT I' },
+                'REM': { desc: 'A "Remark" or comment. The rest of the line is ignored.', example: '10 REM THIS IS A COMMENT' }
+            };
+
+            // --- Challenges Definition ---
+            const challenges = [
+                {
+                    title: "Level 1: First Words",
+                    description: "Welcome, programmer! Your first task is to make the computer talk. Type <strong>10 PRINT \"HELLO WORLD\"</strong> and press Enter. Then type <strong>RUN</strong> and press Enter.",
+                    commands: ['PRINT', 'REM'],
+                    check: (output, prog) => output.some(line => line.trim().toUpperCase() === 'HELLO WORLD')
+                },
+                {
+                    title: "Level 2: Variables",
+                    description: "Great! Let's store data. Use <strong>LET</strong> to create a variable. (Your old program is cleared). Try: <br><strong>10 LET A = 10</strong><br><strong>20 PRINT A</strong><br>Then <strong>RUN</strong> it.",
+                    commands: ['LET'],
+                    check: (output, prog) => {
+                        const hasLet = Object.values(prog).some(line => line.toUpperCase().startsWith('LET A = 10'));
+                        const hasPrint = Object.values(prog).some(line => line.toUpperCase() === 'PRINT A');
+                        const hasOutput = output.some(line => line.trim() === '10');
+                        return hasLet && hasPrint && hasOutput;
+                    }
+                },
+                {
+                    title: "Level 3: User Input",
+                    description: "Let's make it interactive. <strong>INPUT</strong> waits for the user. (Program cleared). Try: <br><strong>10 PRINT \"WHAT IS YOUR NAME?\"</strong><br><strong>20 INPUT A$</strong><br><strong>30 PRINT \"HELLO, \" + A$</strong>",
+                    commands: ['INPUT'],
+                    check: (output, prog) => {
+                        const hasInput = Object.values(prog).some(line => line.toUpperCase() === 'INPUT A$');
+                        const lastLine = output[output.length - 1] || '';
+                        return hasInput && lastLine.toUpperCase().startsWith('HELLO, ') && lastLine.length > 7;
+                    }
+                },
+                {
+                    title: "Level 4: Decisions",
+                    description: "Computers make choices with <strong>IF...THEN</strong>. (Program cleared). Try: <br><strong>10 INPUT A</strong><br><strong>20 IF A = 7 THEN 50</strong><br><strong>30 PRINT \"NOT 7\"</strong><br><strong>40 GOTO 60</strong><br><strong>50 PRINT \"LUCKY 7!\"</strong><br><strong>60 END</strong>",
+                    commands: ['IF', 'THEN', 'GOTO', 'END'],
+                    check: (output, prog) => {
+                        const hasIf = Object.values(prog).some(line => line.toUpperCase().includes('IF A = 7'));
+                        const hasGoto = Object.values(prog).some(line => line.toUpperCase().startsWith('GOTO'));
+                        return hasIf && hasGoto;
+                    }
+                },
+                {
+                    title: "Level 5: Loops",
+                    description: "Repeating code is easy with <strong>FOR...NEXT</strong>. (Program cleared). Try: <br><strong>10 FOR I = 1 TO 3</strong><br><strong>20 PRINT \"LOOP\"</strong><br><strong>30 NEXT I</strong><br><strong>40 PRINT \"DONE\"</strong>",
+                    commands: ['FOR', 'TO', 'NEXT'],
+                    check: (output, prog) => {
+                        const loopCount = output.filter(line => line.trim().toUpperCase() === 'LOOP').length;
+                        const hasDone = output.some(line => line.trim().toUpperCase() === 'DONE');
+                        return loopCount === 3 && hasDone;
+                    }
+                },
+                {
+                    title: "Level 6: Free Play",
+                    description: "You've mastered the basics! You now have all commands unlocked. Try writing your own program. How about a program that counts from 1 to 10? Or one that asks for two numbers and adds them?",
+                    commands: [],
+                    check: () => false // No auto-advance
+                }
+            ];
+
+            // --- Console & Output Functions ---
+            /** Clears the console screen */
+            function clearConsole() {
+                consoleOutput.innerHTML = '';
+            }
+
+            /** Prints a line to the console */
+            function printToConsole(text, isError = false) {
+                const line = document.createElement('div');
+                line.textContent = text;
+                if (isError) {
+                    line.classList.add('text-red-500');
+                }
+                consoleOutput.appendChild(line);
+                // Auto-scroll to bottom
+                consoleOutput.scrollTop = consoleOutput.scrollHeight;
+            }
+
+            /** Prints the current program to the console */
+            function listProgram() {
+                clearConsole();
+                const lineNumbers = Object.keys(programStore).map(Number).sort((a, b) => a - b);
+                if (lineNumbers.length === 0) {
+                    printToConsole("PROGRAM EMPTY");
+                }
+                for (const num of lineNumbers) {
+                    printToConsole(`${num} ${programStore[num]}`);
+                }
+                printToConsole("\nOK");
+            }
+
+            /** Clears the program and variables */
+            function newProgram() {
+                programStore = {};
+                variables = {};
+                loopStack = [];
+                clearConsole();
+                printToConsole("PROGRAM CLEARED\nOK");
+                updateProgramListing(); // <-- Update program view
+            }
+            
+            /** Prompts for user input during RUN */
+            function promptForInput() {
+                return new Promise(resolve => {
+                    promptElement.textContent = '?';
+                    inputResolve = resolve;
+                });
+            }
+
+            // --- Main Input Handler ---
+            consoleInput.addEventListener('keydown', async (e) => {
+                if (e.key !== 'Enter' || !consoleInput.value) return;
+                
+                e.preventDefault();
+                const inputText = consoleInput.value;
+                consoleInput.value = '';
+
+                // If we are waiting for INPUT from a program
+                if (inputResolve) {
+                    printToConsole(inputText); // Echo the input
+                    inputResolve(inputText);
+                    inputResolve = null;
+                    promptElement.textContent = '>'; // Restore prompt
+                    return;
+                }
+
+                // If we are in standard command mode
+                printToConsole(`> ${inputText}`);
+                await processCommand(inputText.trim());
+            });
+
+            /** Processes user input (either a command or a program line) */
+            async function processCommand(line) {
+                if (isRunning) return;
+
+                const upperLine = line.toUpperCase();
+
+                // Check for immediate commands
+                if (upperLine === 'RUN') {
+                    await runProgram();
+                    return;
+                }
+                if (upperLine === 'LIST') {
+                    listProgram();
+                    return;
+                }
+                if (upperLine === 'NEW') {
+                    newProgram();
+                    return;
+                }
+
+                // Check for program line entry
+                const lineMatch = line.match(/^(\d+)\s*(.*)/);
+                if (lineMatch) {
+                    const lineNumber = parseInt(lineMatch[1]);
+                    const code = lineMatch[2].trim();
+
+                    if (code) {
+                        // Add or update line
+                        programStore[lineNumber] = code;
+                    } else {
+                        // Delete line
+                        delete programStore[lineNumber];
+                    }
+                    updateProgramListing(); // <-- Update program view
+                } else {
+                    printToConsole("?SYNTAX ERROR", true);
+                }
+            }
+
+            // --- BASIC Interpreter ---
+
+            /** Runs the stored program */
+            async function runProgram() {
+                if (isRunning) return;
+                isRunning = true;
+                clearConsole();
+                printToConsole("RUNNING...");
+
+                variables = {};
+                loopStack = [];
+                const lineNumbers = Object.keys(programStore).map(Number).sort((a, b) => a - b);
+                
+                if (lineNumbers.length === 0) {
+                    printToConsole("\nOK");
+                    isRunning = false;
+                    return;
+                }
+
+                let currentLineIndex = 0;
+                let error = null;
+
+                while (currentLineIndex < lineNumbers.length) {
+                    const lineNumber = lineNumbers[currentLineIndex];
+                    const code = programStore[lineNumber];
+                    
+                    try {
+                        const result = await executeLine(code, lineNumber, currentLineIndex, lineNumbers);
+                        
+                        if (result.action === 'STOP') {
+                            break; // END command
+                        } else if (result.action === 'JUMP') {
+                            const newIndex = lineNumbers.indexOf(result.targetLine);
+                            if (newIndex === -1) {
+                                throw new Error(`UNDEF'D STATEMENT ERROR IN ${lineNumber}`);
+                            }
+                            currentLineIndex = newIndex;
+                        } else {
+                            currentLineIndex++; // Default: GOTO next line
+                        }
+                    } catch (e) {
+                        error = e.message;
+                        break;
+                    }
+                }
+
+                if (error) {
+                    printToConsole(`?${error}`, true);
+                } else {
+                    printToConsole("\nOK");
+                }
+                
+                isRunning = false;
+                
+                // After running, check if the challenge is complete
+                if (gameMode === 'learn') {
+                    checkChallengeCompletion();
+                }
+            }
+
+            /** Executes a single line of BASIC code */
+            async function executeLine(code, lineNumber, lineIndex, lineNumbers) {
+                const upperCode = code.toUpperCase();
+
+                // --- REM ---
+                if (upperCode.startsWith('REM')) {
+                    return { action: 'NEXT' }; // Comment, do nothing
+                }
+
+                // --- PRINT ---
+                if (upperCode.startsWith('PRINT')) {
+                    const expr = code.substring(5).trim();
+                    const value = evaluate(expr);
+                    printToConsole(value);
+                    return { action: 'NEXT' };
+                }
+
+                // --- LET ---
+                if (upperCode.startsWith('LET ') || (!upperCode.startsWith('PRINT') && code.includes('='))) {
+                    const match = code.replace('LET ', '').match(/([A-Z]\$?)\s*=\s*(.*)/);
+                    if (match) {
+                        const varName = match[1].toUpperCase();
+                        const expr = match[2];
+                        variables[varName] = evaluate(expr);
+                        return { action: 'NEXT' };
+                    }
+                }
+
+                // --- INPUT ---
+                if (upperCode.startsWith('INPUT')) {
+                    const varName = code.substring(5).trim().toUpperCase();
+                    if (!varName.match(/^[A-Z]\$?$/)) {
+                        throw new Error(`BAD VARIABLE NAME IN ${lineNumber}`);
+                    }
+                    printToConsole('? ', false); // Show input prompt
+                    const userInput = await promptForInput();
+                    
+                    if (varName.endsWith('$')) {
+                        variables[varName] = userInput; // Store as string
+                    } else {
+                        const num = parseFloat(userInput);
+                        if (isNaN(num)) {
+                            throw new Error(`TYPE MISMATCH ERROR IN ${lineNumber}`);
+                        }
+                        variables[varName] = num; // Store as number
+                    }
+                    return { action: 'NEXT' };
+                }
+
+                // --- GOTO ---
+                if (upperCode.startsWith('GOTO')) {
+                    const targetLine = parseInt(code.substring(4).trim());
+                    return { action: 'JUMP', targetLine: targetLine };
+                }
+
+                // --- IF ... THEN ---
+                if (upperCode.startsWith('IF')) {
+                    // BUG FIX: Use non-greedy regex (.*?) to capture condition
+                    const match = upperCode.match(/IF\s+(.*?)\s+THEN\s+(\d+)/);
+                    if (match) {
+                        const condition = match[1];
+                        const targetLine = parseInt(match[2]);
+                        if (evaluateCondition(condition)) {
+                            return { action: 'JUMP', targetLine: targetLine };
+                        } else {
+                            return { action: 'NEXT' }; // Condition false, continue
+                        }
+                    }
+                }
+
+                // --- FOR ... TO ---
+                if (upperCode.startsWith('FOR')) {
+                    const match = upperCode.match(/FOR\s+([A-Z])\s*=\s*(.*)\s+TO\s+(.*)/);
+                    if (match) {
+                        const varName = match[1];
+                        const start = evaluate(match[2]);
+                        const end = evaluate(match[3]);
+                        if (typeof start !== 'number' || typeof end !== 'number') {
+                            throw new Error(`TYPE MISMATCH ERROR IN ${lineNumber}`);
+                        }
+                        variables[varName] = start;
+                        loopStack.push({ varName, end, lineIndex });
+                        return { action: 'NEXT' };
+                    }
+                }
+
+                // --- NEXT ---
+                if (upperCode.startsWith('NEXT')) {
+                    const varName = code.substring(4).trim().toUpperCase();
+                    if (loopStack.length === 0) {
+                        throw new Error(`NEXT WITHOUT FOR IN ${lineNumber}`);
+                    }
+                    const loop = loopStack[loopStack.length - 1];
+                    if (loop.varName !== varName) {
+                        throw new Error(`NEXT/FOR VARIABLE MISMATCH IN ${lineNumber}`);
+                    }
+                    
+                    variables[loop.varName]++; // Increment loop variable
+                    
+                    if (variables[loop.varName] <= loop.end) {
+                        // Loop back to line after FOR
+                        return { action: 'JUMP', targetLine: lineNumbers[loop.lineIndex + 1] };
+                    } else {
+                        // Loop finished
+                        loopStack.pop();
+                        return { action: 'NEXT' };
+                    }
+                }
+
+                // --- END ---
+                if (upperCode === 'END') {
+                    return { action: 'STOP' };
+                }
+
+                throw new Error(`SYNTAX ERROR IN ${lineNumber}`);
+            }
+
+            /** Evaluates a BASIC expression */
+            function evaluate(expr) {
+                expr = expr.trim();
+                
+                // 1. String literal
+                if (expr.startsWith('"') && expr.endsWith('"')) {
+                    return expr.substring(1, expr.length - 1);
+                }
+                
+                // 2. Number literal
+                if (!isNaN(expr)) {
+                    return parseFloat(expr);
+                }
+
+                // 3. Variable
+                if (variables.hasOwnProperty(expr.toUpperCase())) {
+                    return variables[expr.toUpperCase()];
+                }
+                
+                // 4. Simple expressions (recursive)
+                // Handle + (addition and string concatenation)
+                if (expr.includes('+')) {
+                    const parts = expr.split('+');
+                    const left = evaluate(parts.slice(0, 1).join('+'));
+                    const right = evaluate(parts.slice(1).join('+'));
+                    // JS '+' handles both string/number addition, which matches BASIC
+                    return left + right; 
+                }
+                // Handle -, *, / (numbers only)
+                for (let op of ['-', '*', '/']) {
+                    if (expr.includes(op)) {
+                        const parts = expr.split(op);
+                        const left = evaluate(parts.slice(0, 1).join(op));
+                        const right = evaluate(parts.slice(1).join(op));
+                        if (typeof left !== 'number' || typeof right !== 'number') {
+                            throw new Error(`TYPE MISMATCH ERROR`);
+                        }
+                        if (op === '-') return left - right;
+                        if (op === '*') return left * right;
+                        if (op === '/') return left / right;
+                    }
+                }
+                
+                // If we get here, it's an unknown value
+                throw new Error(`SYNTAX ERROR: Cannot evaluate '${expr}'`);
+            }
+
+            /** Evaluates a condition (e.g., "A = 10" or "B$ = \"HI\"") */
+            function evaluateCondition(condition) {
+                let op, parts, opIndex;
+                
+                // BUG FIX: Find first operator and split manually
+                if (condition.includes('<>')) { op = '<>'; }
+                else if (condition.includes('>')) { op = '>'; }
+                else if (condition.includes('<')) { op = '<'; }
+                else if (condition.includes('=')) { op = '='; }
+                else { throw new Error(`BAD CONDITION: ${condition}`); }
+
+                opIndex = condition.indexOf(op);
+                parts = [
+                    condition.substring(0, opIndex).trim(),
+                    condition.substring(opIndex + op.length).trim()
+                ];
+                
+                const left = evaluate(parts[0]);
+                const right = evaluate(parts[1]);
+                
+                switch (op) {
+                    case '=': return left == right;
+                    case '<>': return left != right;
+                    case '>': return left > right;
+                    case '<': return left < right;
+                }
+                return false;
+            }
+
+
+            // --- Game Logic Functions ---
+
+            /** Toggles the game mode */
+            function setMode(mode) {
+                gameMode = mode;
+                if (mode === 'learn') {
+                    btnLearn.classList.add('bg-green-600', 'text-slate-900', 'font-bold');
+                    btnLearn.classList.remove('text-green-400');
+                    btnSandbox.classList.add('text-green-400');
+                    btnSandbox.classList.remove('bg-green-600', 'text-slate-900', 'font-bold');
+                    
+                    leftPanel.style.display = 'flex';
+                    challengeBox.style.display = 'block'; // Ensure challenge box is visible
+                    rightPanel.classList.remove('md:w-full');
+                    rightPanel.classList.add('md:w-2/3');
+                    btnToggleCommands.style.display = 'none'; // Hide toggle button
+                    
+                    newProgram(); // Clear the program when switching TO learn mode
+                    loadChallenge(currentChallengeIndex);
+                } else { // sandbox
+                    btnSandbox.classList.add('bg-green-600', 'text-slate-900', 'font-bold');
+                    btnSandbox.classList.remove('text-green-400');
+                    btnLearn.classList.add('text-green-400');
+                    btnLearn.classList.remove('bg-green-600', 'text-slate-900', 'font-bold');
+
+                    leftPanel.style.display = 'none'; // Hide panel by default
+                    rightPanel.classList.add('md:w-full');
+                    rightPanel.classList.remove('md:w-2/3');
+                    btnToggleCommands.style.display = 'block'; // Show toggle button
+                    btnToggleCommands.textContent = 'Show Commands';
+                    commandsVisibleInSandbox = false;
+                    
+                    availableCommands = new Set(allCommands);
+                    updateCommandList(); // Update list (even though hidden)
+                    updateProgramListing(); // <-- Update program view
+                    // newProgram(); // <-- REMOVED! Program is no longer cleared
+                    printToConsole("SANDBOX MODE ACTIVATED");
+                    printToConsole("All commands unlocked. Program is preserved."); // <-- Updated message
+                }
+            }
+
+            /** Loads a new challenge */
+            function loadChallenge(index) {
+                if (gameMode !== 'learn') return;
+
+                const challenge = challenges[index];
+                challengeTitle.textContent = challenge.title;
+                challengeDesc.innerHTML = challenge.description;
+                
+                // Add new commands
+                challenge.commands.forEach(cmd => availableCommands.add(cmd));
+                
+                // Update reference list
+                updateCommandList();
+
+                // Automatically clear program for new levels - REMOVED from here
+                // Clearing is now handled by setMode (when switching to learn)
+                // and checkChallengeCompletion (when advancing)
+
+                printToConsole(`\nLOADING CHALLENGE ${index + 1}...`);
+            }
+            
+            /** Updates the on-screen command list */
+            function updateCommandList() {
+                commandList.innerHTML = '';
+                // Sort commands alphabetically
+                const sortedCommands = [...availableCommands].sort();
+                sortedCommands.forEach(cmd => {
+                    if (!commandInfo[cmd]) return; // Skip if no info
+
+                    const li = document.createElement('li');
+                    const a = document.createElement('a');
+                    a.textContent = cmd;
+                    a.href = '#';
+                    a.dataset.command = cmd;
+                    a.className = 'hover:text-green-300 cursor-pointer';
+                    li.appendChild(a);
+                    commandList.appendChild(li);
+                });
+            }
+
+            /** Visually updates the Program tab */
+            function updateProgramListing() {
+                programPanel.innerHTML = ''; // Clear old content
+                const lineNumbers = Object.keys(programStore).map(Number).sort((a, b) => a - b);
+                
+                if (lineNumbers.length === 0) {
+                    const emptyMsg = document.createElement('span');
+                    emptyMsg.className = 'text-slate-500';
+                    emptyMsg.textContent = 'PROGRAM EMPTY';
+                    programPanel.appendChild(emptyMsg);
+                } else {
+                    lineNumbers.forEach(num => {
+                        const line = document.createElement('div');
+                        let code = programStore[num];
+                        // Escape HTML
+                        code = code.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                        
+                        // Highlight strings
+                        code = code.replace(/"(.*?)"/g, '<span class="text-green-300">"$1"</span>');
+                        
+                        // Highlight keywords
+                        const keywords = ['PRINT', 'LET', 'INPUT', 'IF', 'THEN', 'GOTO', 'END', 'FOR', 'TO', 'NEXT', 'REM'];
+                        const regex = new RegExp(`\\b(${keywords.join('|')})\\b`, 'gi');
+                        code = code.replace(regex, '<span class="text-blue-300">$1</span>');
+
+                        line.innerHTML = `<span class="text-slate-500 mr-2">${num}</span> ${code}`;
+                        programPanel.appendChild(line);
+                    });
+                }
+            }
+
+            /** Shows the help modal for a command */
+            function showModal(command) {
+                const info = commandInfo[command];
+                if (!info) return;
+                
+                modalTitle.textContent = command;
+                modalDesc.textContent = info.desc;
+                modalExample.textContent = info.example;
+                modal.style.display = 'block';
+            }
+
+            /** Hides the help modal */
+            function hideModal() {
+                modal.style.display = 'none';
+            }
+
+            /** Checks if the current challenge is complete */
+            function checkChallengeCompletion() {
+                const challenge = challenges[currentChallengeIndex];
+                if (!challenge) return;
+                
+                // Get output from console, filtering out command echoes and errors
+                const outputLines = Array.from(consoleOutput.children)
+                    .map(el => el.textContent)
+                    .filter(line => !line.startsWith('>') && !line.startsWith('?') && !line.startsWith('RUNNING') && line.trim() !== 'OK' && !line.startsWith('LOADING'));
+                
+                if (challenge.check(outputLines, programStore, variables)) {
+                    printToConsole("\n***********************************");
+                    printToConsole(`*** CHALLENGE ${currentChallengeIndex + 1} COMPLETE! ***`);
+                    printToConsole("***********************************");
+                    
+                    currentChallengeIndex++;
+                    if (currentChallengeIndex < challenges.length) {
+                        newProgram(); // <-- ADDED: Clear program before loading next challenge
+                        loadChallenge(currentChallengeIndex);
+                    } else {
+                        // Game complete
+                        challengeTitle.textContent = "You've Won!";
+                        challengeDesc.innerHTML = "You've mastered all the basics of BASIC! Congratulations, programmer! Switch to Sandbox Mode to keep experimenting.";
+                    }
+                }
+            }
+            
+            // --- Initialization ---
+            function init() {
+                printToConsole("BASIC INTERPRETER V1.0");
+                printToConsole("READY.");
+                updateProgramListing(); // <-- Update program view on load
+                setMode('learn'); // Default to learn mode
+                consoleInput.focus();
+
+                // Mode toggle listeners
+                btnLearn.addEventListener('click', () => setMode('learn'));
+                btnSandbox.addEventListener('click', () => setMode('sandbox'));
+
+                // Toggle commands listener
+                btnToggleCommands.addEventListener('click', () => {
+                    if (gameMode !== 'sandbox') return;
+                    commandsVisibleInSandbox = !commandsVisibleInSandbox;
+
+                    if (commandsVisibleInSandbox) {
+                        // Show commands
+                        leftPanel.style.display = 'flex';
+                        challengeBox.style.display = 'none'; // Hide challenge box in sandbox
+                        rightPanel.classList.remove('md:w-full');
+                        rightPanel.classList.add('md:w-2/3');
+                        btnToggleCommands.textContent = 'Hide Commands';
+                    } else {
+                        // Hide commands
+                        leftPanel.style.display = 'none';
+                        rightPanel.classList.remove('md:w-2/3');
+                        rightPanel.classList.add('md:w-full');
+                        btnToggleCommands.textContent = 'Show Commands';
+                    }
+                });
+
+                // Modal listeners
+                modalClose.addEventListener('click', hideModal);
+                window.addEventListener('click', (e) => {
+                    if (e.target == modal) {
+                        hideModal();
+                    }
+                });
+                commandList.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    if (e.target.dataset.command) {
+                        showModal(e.target.dataset.command);
+                    }
+                });
+
+                // Tab Listeners
+                tabCommands.addEventListener('click', () => {
+                    commandPanel.style.display = 'block';
+                    programPanel.style.display = 'none';
+                    tabCommands.classList.add('text-green-300', 'font-bold', 'border-green-300');
+                    tabCommands.classList.remove('text-slate-400');
+                    tabProgram.classList.add('text-slate-400');
+                    tabProgram.classList.remove('text-green-300', 'font-bold', 'border-green-300');
+                });
+
+                tabProgram.addEventListener('click', () => {
+                    commandPanel.style.display = 'none';
+                    programPanel.style.display = 'block';
+                    tabProgram.classList.add('text-green-300', 'font-bold', 'border-green-300');
+                    tabProgram.classList.remove('text-slate-400');
+                    tabCommands.classList.add('text-slate-400');
+                    tabCommands.classList.remove('text-green-300', 'font-bold', 'border-green-300');
+                });
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
+
