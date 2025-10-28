@@ -97,6 +97,10 @@
             <div id="challenge-box" class="bg-slate-800 border-2 border-green-700 rounded-lg p-4 flex-shrink-0">
                 <h2 class="text-xl font-bold text-green-300 mb-2 border-b border-green-700 pb-2">Welcome!</h2>
                 <p class="text-slate-300" id="challenge-description">Your mission awaits.</p>
+                <!-- ADDED: Button for next challenge -->
+                <button id="btn-next-challenge" class="mt-4 w-full bg-green-600 text-slate-900 font-bold py-2 rounded-md hover:bg-green-500 hidden">
+                    Start Next Challenge
+                </button>
             </div>
 
             <!-- Tabbed View for Commands/Program -->
@@ -175,6 +179,8 @@
             const tabProgram = document.getElementById('tab-program');
             const commandPanel = document.getElementById('command-panel');
             const programPanel = document.getElementById('program-panel');
+            // New Challenge Button
+            const btnNextChallenge = document.getElementById('btn-next-challenge');
 
 
             // --- BASIC Interpreter State ---
@@ -454,8 +460,9 @@
                 }
 
                 // --- LET ---
-                if (upperCode.startsWith('LET ') || (!upperCode.startsWith('PRINT') && code.includes('='))) {
-                    const match = code.replace('LET ', '').match(/([A-Z]\$?)\s*=\s*(.*)/);
+                // MODIFIED: Updated regex to support multi-char variables (e.g., A1, NAME$)
+                if (upperCode.startsWith('LET ') || (!upperCode.startsWith('PRINT') && !upperCode.startsWith('IF') && code.includes('='))) {
+                    const match = code.replace(/LET\s+/i, '').match(/([A-Z][A-Z0-9]*\$?)\s*=\s*(.*)/i);
                     if (match) {
                         const varName = match[1].toUpperCase();
                         const expr = match[2];
@@ -465,9 +472,10 @@
                 }
 
                 // --- INPUT ---
+                // MODIFIED: Updated regex to support multi-char variables
                 if (upperCode.startsWith('INPUT')) {
                     const varName = code.substring(5).trim().toUpperCase();
-                    if (!varName.match(/^[A-Z]\$?$/)) {
+                    if (!varName.match(/^[A-Z][A-Z0-9]*\$?$/)) {
                         throw new Error(`BAD VARIABLE NAME IN ${lineNumber}`);
                     }
                     printToConsole('? ', false); // Show input prompt
@@ -507,10 +515,11 @@
                 }
 
                 // --- FOR ... TO ---
+                // MODIFIED: Updated regex to support multi-char loop variables (e.g., I, COUNT)
                 if (upperCode.startsWith('FOR')) {
-                    const match = upperCode.match(/FOR\s+([A-Z])\s*=\s*(.*)\s+TO\s+(.*)/);
+                    const match = upperCode.match(/FOR\s+([A-Z][A-Z0-9]*)\s*=\s*(.*)\s+TO\s+(.*)/);
                     if (match) {
-                        const varName = match[1];
+                        const varName = match[1]; // Already uppercase
                         const start = evaluate(match[2]);
                         const end = evaluate(match[3]);
                         if (typeof start !== 'number' || typeof end !== 'number') {
@@ -524,7 +533,7 @@
 
                 // --- NEXT ---
                 if (upperCode.startsWith('NEXT')) {
-                    const varName = code.substring(4).trim().toUpperCase();
+                    const varName = code.substring(4).trim().toUpperCase(); // Supports multi-char
                     if (loopStack.length === 0) {
                         throw new Error(`NEXT WITHOUT FOR IN ${lineNumber}`);
                     }
@@ -675,6 +684,8 @@
             function loadChallenge(index) {
                 if (gameMode !== 'learn') return;
 
+                btnNextChallenge.style.display = 'none'; // <-- HIDE button when loading
+
                 const challenge = challenges[index];
                 challengeTitle.textContent = challenge.title;
                 challengeDesc.innerHTML = challenge.description;
@@ -775,12 +786,17 @@
                     
                     currentChallengeIndex++;
                     if (currentChallengeIndex < challenges.length) {
-                        newProgram(); // <-- ADDED: Clear program before loading next challenge
-                        loadChallenge(currentChallengeIndex);
+                        // MODIFIED: Don't auto-load. Show message and button.
+                        challengeTitle.textContent = "Challenge Complete!";
+                        challengeDesc.innerHTML = "Well done! You can review your program on the 'Program' tab. <br><br>Click the button below to start the next level.";
+                        btnNextChallenge.style.display = 'block'; // Show button
+                        // newProgram(); // <-- REMOVED
+                        // loadChallenge(currentChallengeIndex); // <-- REMOVED
                     } else {
                         // Game complete
                         challengeTitle.textContent = "You've Won!";
                         challengeDesc.innerHTML = "You've mastered all the basics of BASIC! Congratulations, programmer! Switch to Sandbox Mode to keep experimenting.";
+                        btnNextChallenge.style.display = 'none'; // No next challenge
                     }
                 }
             }
@@ -796,6 +812,12 @@
                 // Mode toggle listeners
                 btnLearn.addEventListener('click', () => setMode('learn'));
                 btnSandbox.addEventListener('click', () => setMode('sandbox'));
+
+                // ADDED: Listener for the next challenge button
+                btnNextChallenge.addEventListener('click', () => {
+                    newProgram(); // Clear the old program
+                    loadChallenge(currentChallengeIndex); // Load the (already incremented) challenge
+                });
 
                 // Toggle commands listener
                 btnToggleCommands.addEventListener('click', () => {
@@ -857,4 +879,5 @@
     </script>
 </body>
 </html>
+
 
